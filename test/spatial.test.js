@@ -76,3 +76,10 @@ test('dedupeNested drops an inner element that fills its parent', () => {
   const names = dedupeNested([outer, inner, small], isAncestor).map((i) => i.name);
   assert.deepStrictEqual(names, ['outer', 'small']);
 });
+
+test('left/right never jump to a different row', () => {
+  const from = rect(0, 0, 100, 60);
+  const nextRow = rect(150, 80, 100, 60);
+  assert.strictEqual(score(from, nextRow, 'right'), null);
+  assert.notStrictEqual(score(from, nextRow, 'down'), null);
+});

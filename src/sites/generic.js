@@ -11,6 +11,9 @@
 //   modalRoot()     optional: element to confine navigation to (open dialog)
 //   hoverOnFocus    dispatch mouseover/enter on focus (for hover-only menus)
 //   seekSeconds     seek step
+//   carousel(el)    optional: if el is in a carousel, return {root, page(dir)}.
+//                   Left/right then stay within root; at its edge page(dir)
+//                   is called and resolves to the element to focus next.
 //   controls        optional {playPause(video), seek(video, delta)} overrides
 //                   for sites where setting currentTime directly misbehaves
 (function (root) {

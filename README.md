@@ -87,4 +87,6 @@ field list in `src/sites/generic.js`). Then add the file and the site's URL
 patterns (including any player iframe origin) to `manifest.json`.
 
 Saved pages for working on selectors go in `samples/` (git-ignored: they
-contain account details).
+contain account details). Save the *rendered* page, not "Save As": in the
+browser console run `copy(document.documentElement.outerHTML)` and paste
+into a file.

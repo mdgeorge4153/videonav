@@ -63,6 +63,10 @@
       default:
         throw new Error('bad direction: ' + dir);
     }
+    // Left/right never leave the current "line": jumping diagonally into the
+    // next row on a sideways press is disorienting on a TV-style UI. Up/down
+    // may land on something offset (rows rarely line up with the header).
+    if ((dir === 'left' || dir === 'right') && orth > 0) return null;
     return (orth > 0 ? MISALIGNED_PENALTY : 0) + primary + ORTH_WEIGHT * orth + CENTER_WEIGHT * centerOff;
   }
 

@@ -27,6 +27,20 @@
     return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, view: window };
   }
 
+  // Poll until fn() returns something truthy, or give up after `timeout` ms.
+  function waitFor(fn, timeout = 1500, interval = 50) {
+    return new Promise((resolve) => {
+      const start = performance.now();
+      const tick = () => {
+        const v = fn();
+        if (v) resolve(v);
+        else if (performance.now() - start >= timeout) resolve(null);
+        else setTimeout(tick, interval);
+      };
+      tick();
+    });
+  }
+
   class Navigator {
     constructor(adapter, highlight) {
       this.adapter = adapter;
@@ -82,12 +96,34 @@
       }
       const cur = this.current;
       const others = items.filter((i) => i.el !== cur && !i.el.contains(cur) && !cur.contains(i.el));
+
+      // Inside a carousel, left/right stay in it; at its edge, page it.
+      const carousel = (dir === 'left' || dir === 'right') && this.adapter.carousel && this.adapter.carousel(cur);
+      if (carousel) {
+        const inside = others.filter((i) => carousel.root.contains(i.el));
+        const next = spatial.findBest(rectOf(cur), inside, dir);
+        if (next) this.focus(next.el);
+        else this.pageCarousel(carousel, dir);
+        return;
+      }
+
       const best = spatial.findBest(rectOf(cur), others, dir);
       if (best) {
         this.focus(best.el);
       } else if (dir === 'up' || dir === 'down') {
         // Nothing further that way on screen: scroll to reveal more content.
         window.scrollBy({ top: (dir === 'down' ? 1 : -1) * window.innerHeight * 0.6, behavior: 'smooth' });
+      }
+    }
+
+    async pageCarousel(carousel, dir) {
+      if (this.paging) return;
+      this.paging = true;
+      try {
+        const el = await carousel.page(dir);
+        if (el) this.focus(el);
+      } finally {
+        this.paging = false;
       }
     }
 
@@ -122,6 +158,11 @@
         el.focus();
         return true;
       }
+      // In a kiosk-mode browser a new tab is a dead end: open in place instead.
+      if (el.tagName === 'A' && el.target === '_blank' && el.href && !el.href.startsWith('javascript:')) {
+        location.href = el.href;
+        return true;
+      }
       // Some sites listen for pointer/mouse down rather than click.
       const p = pointAt(el);
       fire(el, 'pointerdown', PointerEvent, p);
@@ -134,4 +175,5 @@
   }
 
   VN.Navigator = Navigator;
+  VN.waitFor = waitFor;
 })(globalThis);

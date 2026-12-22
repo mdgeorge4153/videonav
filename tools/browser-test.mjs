@@ -210,6 +210,63 @@ try {
     await press('ArrowDown');
     assert.notEqual(await focused(), 'search');
   });
+
+  // ---- Dropout adapter, against a fixture imitating the real browse page ----
+  await send('Page.navigate', { url: pathToFileURL(resolve(here, '../test/fixtures/dropout-browse.html')).href });
+  await sleep(1000);
+
+  await check('dropout: first press starts at the header; hidden/excluded items are skipped', async () => {
+    await press('ArrowDown');
+    assert.equal(await focused(), 'nav-browse');
+    await press('ArrowRight');
+    assert.equal(await focused(), 'nav-d20');
+    await press('ArrowRight'); // the off-site Store link is excluded
+    assert.equal(await focused(), 'nav-d20');
+  });
+
+  await check('dropout: down goes to the hero button, not the background image link', async () => {
+    await press('ArrowDown');
+    assert.match(await focused(), /^hero-0-/);
+    if ((await focused()) === 'hero-0-trailer') await press('ArrowLeft');
+    assert.equal(await focused(), 'hero-0-watch');
+  });
+
+  await check('dropout: right past the last hero button pages the hero', async () => {
+    await press('ArrowRight');
+    assert.equal(await focused(), 'hero-0-trailer');
+    await press('ArrowRight');
+    await sleep(300);
+    assert.equal(await focused(), 'hero-1-watch');
+  });
+
+  await check('dropout: down from hero enters the first row (skipping the row title)', async () => {
+    await press('ArrowDown');
+    assert.match(await focused(), /^r0-[0-3]$/);
+  });
+
+  await check('dropout: right at the end of the visible cards pages the slick row', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("r0-3"))');
+    await press('ArrowRight');
+    await sleep(400);
+    assert.equal(await focused(), 'r0-4');
+  });
+
+  await check('dropout: wraps around at the end of a row and back', async () => {
+    for (let i = 4; i < 11; i++) await press('ArrowRight');
+    await sleep(400);
+    assert.equal(await focused(), 'r0-11');
+    await press('ArrowRight');
+    await sleep(400);
+    assert.equal(await focused(), 'r0-0');
+    await press('ArrowLeft');
+    await sleep(400);
+    assert.equal(await focused(), 'r0-11');
+  });
+
+  await check('dropout: up from rightmost card reaches "View all"', async () => {
+    await press('ArrowUp');
+    assert.equal(await focused(), 'r0-more');
+  });
 } finally {
   ws?.close();
   chrome.kill();
