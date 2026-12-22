@@ -6,6 +6,9 @@
   const VN = (root.VideoNav = root.VideoNav || {});
 
   const PAD = 4;
+  const MOVE_MS = 110;
+  const EDGES = ['left', 'top', 'right', 'bottom'];
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 
   class Highlight {
     constructor() {
@@ -20,10 +23,11 @@
         border: '3px solid #4cc2ff',
         borderRadius: '8px',
         boxShadow: '0 0 0 2px rgba(0,0,0,0.6), 0 0 18px 4px rgba(76,194,255,0.55)',
-        transition: 'left 90ms ease-out, top 90ms ease-out, width 90ms ease-out, height 90ms ease-out',
         display: 'none',
         boxSizing: 'border-box',
       });
+      this.drawn = null; // last box drawn, viewport coords
+      this.anim = null;
       this.loop = this.loop.bind(this);
     }
 
@@ -34,6 +38,15 @@
     }
 
     show(el) {
+      // Slide from the old position to the new one. The slide is computed
+      // as an offset from the *live* position of the new target, so if the
+      // page smooth-scrolls at the same time the ring rides along with it
+      // instead of heading for where the target used to be and correcting.
+      if (el !== this.target && this.drawn && !this.hidden) {
+        this.anim = { from: this.drawn, start: performance.now(), offset: null };
+      } else if (this.hidden) {
+        this.anim = null;
+      }
       this.target = el;
       this.hidden = false;
       this.attach();
@@ -44,6 +57,7 @@
     // what is focused.
     hide() {
       this.hidden = true;
+      this.drawn = null;
       this.box.style.display = 'none';
     }
 
@@ -72,15 +86,35 @@
       const fillsScreen = r.width >= vw * 0.9 && r.height >= vh * 0.9;
       if (fillsScreen || r.width === 0) {
         this.box.style.display = 'none';
+        this.drawn = null;
+        this.anim = null;
       } else {
-        const left = Math.max(0, r.left - PAD);
-        const top = Math.max(0, r.top - PAD);
+        const target = {
+          left: Math.max(0, r.left - PAD),
+          top: Math.max(0, r.top - PAD),
+          right: Math.min(vw, r.right + PAD),
+          bottom: Math.min(vh, r.bottom + PAD),
+        };
+        let box = target;
+        if (this.anim) {
+          const a = this.anim;
+          if (!a.offset) {
+            a.offset = {};
+            for (const k of EDGES) a.offset[k] = a.from[k] - target[k];
+          }
+          const t = Math.min(1, (performance.now() - a.start) / MOVE_MS);
+          const remain = 1 - easeOut(t);
+          box = {};
+          for (const k of EDGES) box[k] = target[k] + a.offset[k] * remain;
+          if (t >= 1) this.anim = null;
+        }
+        this.drawn = box;
         Object.assign(this.box.style, {
           display: 'block',
-          left: left + 'px',
-          top: top + 'px',
-          width: Math.min(vw, r.right + PAD) - left + 'px',
-          height: Math.min(vh, r.bottom + PAD) - top + 'px',
+          left: box.left + 'px',
+          top: box.top + 'px',
+          width: box.right - box.left + 'px',
+          height: box.bottom - box.top + 'px',
         });
       }
       this.raf = requestAnimationFrame(this.loop);
