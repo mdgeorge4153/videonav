@@ -1,0 +1,223 @@
+// End-to-end check of test/playground.html in headless Chrome, driven over the
+// DevTools protocol with real (trusted) key events. No npm dependencies.
+//
+//   node tools/browser-test.mjs [path/to/chrome]
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const CHROME =
+  process.argv[2] ||
+  process.env.CHROME ||
+  ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(
+    existsSync
+  );
+if (!CHROME) throw new Error('Chrome not found; pass its path as an argument');
+
+const profile = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'videonav-chrome-'));
+const chrome = spawn(
+  CHROME,
+  [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`,
+    '--allow-file-access-from-files',
+    '--autoplay-policy=no-user-gesture-required',
+    '--window-size=1280,800',
+    'about:blank',
+  ],
+  { stdio: 'ignore' }
+);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function devtoolsPort() {
+  const file = join(profile, 'DevToolsActivePort');
+  for (let i = 0; i < 100; i++) {
+    if (existsSync(file)) {
+      const port = readFileSync(file, 'utf8').split('\n')[0];
+      if (port) return port;
+    }
+    await sleep(100);
+  }
+  throw new Error('Chrome did not start');
+}
+
+let ws;
+let nextId = 1;
+const pending = new Map();
+function send(method, params = {}) {
+  const id = nextId++;
+  ws.send(JSON.stringify({ id, method, params }));
+  return new Promise((res, rej) => pending.set(id, { res, rej }));
+}
+
+async function evaluate(expr) {
+  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || expr);
+  return r.result.value;
+}
+
+const KEYS = {
+  ArrowUp: 38,
+  ArrowDown: 40,
+  ArrowLeft: 37,
+  ArrowRight: 39,
+  Enter: 13,
+  Escape: 27,
+  ' ': 32,
+};
+async function press(key) {
+  const code = KEYS[key];
+  const base = { key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code };
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+  await sleep(450); // let smooth scrolling settle
+}
+
+const focused = () => evaluate('VideoNav.nav.current ? VideoNav.nav.current.id : null');
+
+const results = [];
+async function check(name, fn) {
+  try {
+    await fn();
+    results.push(['ok', name]);
+  } catch (e) {
+    results.push(['FAIL', name, e.message]);
+  }
+}
+
+try {
+  const port = await devtoolsPort();
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const page = targets.find((t) => t.type === 'page');
+  ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener('open', r));
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    const p = pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    msg.error ? p.rej(new Error(msg.error.message)) : p.res(msg.result);
+  });
+
+  await send('Page.enable');
+  await send('Runtime.enable');
+  const url = pathToFileURL(resolve(here, '../test/playground.html')).href;
+  await send('Page.navigate', { url });
+  await sleep(1500);
+  await evaluate('document.getElementById("video").readyState >= 1 || new Promise(r => document.getElementById("video").addEventListener("loadedmetadata", r))');
+
+  await check('first press focuses the player', async () => {
+    await press('ArrowDown');
+    assert.equal(await focused(), 'video');
+    assert.equal(await evaluate('document.querySelector("[data-videonav]").style.display'), 'block');
+  });
+
+  await check('select on player toggles play/pause', async () => {
+    await press('Enter');
+    assert.equal(await evaluate('document.getElementById("video").paused'), false);
+    await press('Enter');
+    assert.equal(await evaluate('document.getElementById("video").paused'), true);
+  });
+
+  await check('right on player seeks forward 10s, left seeks back', async () => {
+    await evaluate('document.getElementById("video").currentTime = 20');
+    await press('ArrowRight');
+    assert.equal(Math.round(await evaluate('document.getElementById("video").currentTime')), 30);
+    await press('ArrowLeft');
+    assert.equal(Math.round(await evaluate('document.getElementById("video").currentTime')), 20);
+  });
+
+  await check('up from player reaches the header', async () => {
+    await press('ArrowUp');
+    assert.match(await focused(), /^nav-/);
+  });
+
+  await check('down from player enters the carousel row', async () => {
+    await press('ArrowDown'); // back to player
+    assert.equal(await focused(), 'video');
+    await press('ArrowDown');
+    // The card most directly below the player's centre.
+    assert.match(await focused(), /^row1-\d+$/);
+  });
+
+  await check('right walks the row and scrolls it into view', async () => {
+    const start = Number((await focused()).split('-')[1]);
+    for (let i = start; i < 7; i++) await press('ArrowRight');
+    assert.equal(await focused(), 'row1-7');
+    const r = await evaluate('(() => { const r = document.getElementById("row1-7").getBoundingClientRect(); return [r.left, r.right, innerWidth]; })()');
+    assert.ok(r[0] >= 0 && r[1] <= r[2], `row1-7 not in view: ${r}`);
+  });
+
+  await check('down from the row goes to the grid, then the dialog button', async () => {
+    await press('ArrowDown');
+    assert.match(await focused(), /^grid-/);
+    await press('ArrowDown');
+    assert.match(await focused(), /^grid-/);
+    await press('ArrowDown');
+    assert.equal(await focused(), 'open-dialog');
+  });
+
+  await check('select opens the dialog; navigation is trapped inside; back closes it', async () => {
+    await press('Enter');
+    assert.equal(await evaluate('document.getElementById("dialog").open'), true);
+    await press('ArrowDown'); // current (open-dialog) is outside the dialog -> re-focus inside it
+    assert.match(await focused(), /^dlg-/);
+    await press('ArrowRight');
+    await press('ArrowRight');
+    assert.match(await focused(), /^dlg-/);
+    await press('Escape');
+    assert.equal(await evaluate('document.getElementById("dialog").open'), false);
+  });
+
+  await check('iframe player: select and seek are forwarded into the frame', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("frame-player"))');
+    await sleep(500);
+    const fv = 'document.getElementById("frame-player").contentDocument.getElementById("v")';
+    await evaluate(`${fv}.readyState >= 1 || new Promise(r => ${fv}.addEventListener("loadedmetadata", r))`);
+    await press('Enter');
+    assert.equal(await evaluate(`${fv}.paused`), false);
+    await press('Enter');
+    assert.equal(await evaluate(`${fv}.paused`), true);
+    await evaluate(`${fv}.currentTime = 5`);
+    await press('ArrowRight');
+    assert.equal(Math.round(await evaluate(`${fv}.currentTime`)), 15);
+  });
+
+  await check('keys pressed inside the iframe are forwarded to the top frame', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("open-dialog"))');
+    // Put keyboard focus inside the frame, as a trackpad click would.
+    await evaluate('document.getElementById("frame-player").contentDocument.getElementById("v").setAttribute("tabindex", "0")');
+    await evaluate('document.getElementById("frame-player").contentDocument.getElementById("v").focus()');
+    await press('ArrowDown');
+    // Focus should have jumped to the iframe player (forwarded input marks it current) and moved down from it.
+    assert.equal(await focused(), 'footer-link');
+  });
+
+  await check('typing in search is not hijacked; down escapes the field', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("search"))');
+    await press('Enter'); // activate -> focus field
+    assert.equal(await evaluate('document.activeElement.id'), 'search');
+    await send('Input.insertText', { text: 'jkl ' });
+    assert.equal(await evaluate('document.getElementById("search").value'), 'jkl ');
+    await press('ArrowLeft'); // caret movement, not navigation
+    assert.equal(await focused(), 'search');
+    await press('ArrowDown');
+    assert.notEqual(await focused(), 'search');
+  });
+} finally {
+  ws?.close();
+  chrome.kill();
+  await sleep(300);
+  rmSync(profile, { recursive: true, force: true });
+}
+
+for (const [status, name, err] of results) console.log(`${status.padEnd(4)} ${name}${err ? '\n       ' + err : ''}`);
+const failed = results.filter((r) => r[0] === 'FAIL').length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<!--
+  Manual + automated test page. Open directly in Chrome (file://) and use the
+  arrow keys / Enter / Escape, or a gamepad. Loads the extension sources
+  directly, so no need to install the extension to try it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VideoNav playground</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
+  header { display: flex; gap: 16px; padding: 16px 24px; background: #222; align-items: center; }
+  header a { color: #eee; }
+  header input { margin-left: auto; }
+  main { padding: 24px; }
+  .player { width: 640px; height: 360px; background: #000; display: block; border: 0; }
+  .row { display: flex; gap: 16px; overflow-x: auto; padding: 8px 0 16px; scrollbar-width: none; }
+  .card { flex: 0 0 200px; height: 112px; background: #345; color: #fff; border-radius: 6px;
+          display: flex; align-items: center; justify-content: center; text-decoration: none; }
+  .card button { all: unset; position: absolute; inset: 0; }
+  .grid { display: grid; grid-template-columns: repeat(4, 200px); gap: 16px; }
+  .spacer { height: 600px; }
+  dialog { background: #333; color: #eee; border: 1px solid #666; }
+  #log { position: fixed; bottom: 0; right: 0; background: #000c; padding: 6px 10px; font: 12px monospace; }
+</style>
+</head>
+<body>
+<header>
+  <a href="#home" id="nav-home">Home</a>
+  <a href="#series" id="nav-series">Series</a>
+  <a href="#account" id="nav-account">Account</a>
+  <input id="search" type="search" placeholder="Search">
+</header>
+<main>
+  <h2>Now playing</h2>
+  <video class="player" id="video" muted playsinline></video>
+  <h2>Continue watching</h2>
+  <div class="row" id="row1"></div>
+  <h2>Grid</h2>
+  <div class="grid" id="grid"></div>
+  <p><button id="open-dialog">Open dialog</button></p>
+  <h2>Player in an iframe</h2>
+  <iframe class="player" id="frame-player"></iframe>
+  <div class="spacer"></div>
+  <a href="#footer" id="footer-link">Footer link</a>
+</main>
+<dialog id="dialog">
+  <p>A modal. Navigation should stay inside it.</p>
+  <button id="dlg-ok">OK</button>
+  <button id="dlg-close" aria-label="Close">×</button>
+</dialog>
+<div id="log"></div>
+
+<script>
+  // 60s of silence as a WAV blob: gives the <video> a real, seekable duration
+  // without shipping a media file.
+  function silentWavUrl(seconds) {
+    const rate = 8000, n = rate * seconds;
+    const buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const s = (o, str) => [...str].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVE'); s(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true);
+    v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true);
+    new Uint8Array(buf, 44).fill(128);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  window.silentWavUrl = silentWavUrl;
+  document.getElementById('video').src = silentWavUrl(60);
+
+  const mk = (parent, id, text) => {
+    const a = document.createElement('a');
+    a.className = 'card'; a.href = '#' + id; a.id = id; a.textContent = text;
+    parent.appendChild(a);
+  };
+  for (let i = 0; i < 12; i++) mk(document.getElementById('row1'), 'row1-' + i, 'Episode ' + (i + 1));
+  for (let i = 0; i < 8; i++) mk(document.getElementById('grid'), 'grid-' + i, 'Show ' + (i + 1));
+  document.getElementById('open-dialog').addEventListener('click', () => document.getElementById('dialog').showModal());
+  document.getElementById('dlg-close').addEventListener('click', () => document.getElementById('dialog').close());
+  document.getElementById('dlg-ok').addEventListener('click', () => document.getElementById('dialog').close());
+
+  const SRC = ['spatial', 'input', 'highlight', 'player', 'navigator', 'sites/generic']
+    .map((f) => `<script src="../src/${f}.js"><\/script>`).join('');
+  document.getElementById('frame-player').srcdoc = `<!DOCTYPE html>
+    <body style="margin:0;background:#000">
+    <video id="v" muted style="width:100%;height:100%"></video>
+    ${SRC}
+    <script>
+      document.getElementById('v').src = parent.silentWavUrl(60);
+    <\/script>
+    <script src="../src/main.js"><\/script>`;
+</script>
+<script src="../src/spatial.js"></script>
+<script src="../src/input.js"></script>
+<script src="../src/highlight.js"></script>
+<script src="../src/player.js"></script>
+<script src="../src/navigator.js"></script>
+<script src="../src/sites/generic.js"></script>
+<script>
+  VideoNav.registerSite({
+    name: 'playground',
+    matches: () => true,
+    playerSelector: 'video, iframe.player',
+  });
+</script>
+<script src="../src/main.js"></script>
+<script>
+  // Show what's focused, for manual testing.
+  const log = document.getElementById('log');
+  setInterval(() => {
+    const c = VideoNav.nav && VideoNav.nav.current;
+    log.textContent = c ? `${c.tagName.toLowerCase()}#${c.id}` : '(nothing focused)';
+  }, 100);
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+// Entry point: wires input -> actions -> navigator / player.
+(function (root) {
+  'use strict';
+  const VN = root.VideoNav;
+  if (VN.started) return;
+  VN.started = true;
+
+  const adapter = VN.pickAdapter();
+
+  if (window !== window.top) {
+    VN.player.startFrameAgent(adapter);
+    return;
+  }
+
+  const highlight = new VN.Highlight();
+  const nav = new VN.Navigator(adapter, highlight);
+  VN.nav = nav; // handy from the devtools console (content-script context)
+
+  function findPlayer() {
+    if (nav.current && nav.current.isConnected && nav.isPlayer(nav.current)) return nav.current;
+    return nav.candidates().map((i) => i.el).find((el) => nav.isPlayer(el)) || null;
+  }
+
+  function back() {
+    const active = document.activeElement;
+    if (VN.isEditable(active)) {
+      active.blur();
+      if (nav.current) highlight.show(nav.current);
+      return;
+    }
+    const modal = adapter.modalRoot && adapter.modalRoot();
+    if (modal) {
+      const close = modal.querySelector(
+        '[aria-label*="close" i], [aria-label*="dismiss" i], button.close, .close-button, [data-dismiss]'
+      );
+      if (close) close.click();
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return;
+    }
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+      return;
+    }
+    history.back();
+  }
+
+  function handle(action) {
+    const cur = nav.current;
+    const onPlayer = !!cur && cur.isConnected && nav.isPlayer(cur);
+    const step = adapter.seekSeconds;
+    switch (action) {
+      case 'left':
+      case 'right':
+        if (onPlayer && !highlight.hidden) {
+          VN.player.command(adapter, cur, 'seek', action === 'left' ? -step : step);
+          return true;
+        }
+      // fall through
+      case 'up':
+      case 'down':
+        nav.move(action);
+        return true;
+      case 'select':
+        if (!cur || !cur.isConnected || highlight.hidden) {
+          nav.ensureFocus();
+          return true;
+        }
+        if (onPlayer) return VN.player.command(adapter, cur, 'playPause');
+        return nav.activate();
+      case 'playPause':
+      case 'seekBack':
+      case 'seekForward': {
+        const player = findPlayer();
+        if (!player) return false;
+        if (action === 'playPause') return VN.player.command(adapter, player, 'playPause');
+        return VN.player.command(adapter, player, 'seek', action === 'seekBack' ? -step : step);
+      }
+      case 'back':
+        back();
+        return true;
+    }
+    return false;
+  }
+
+  new VN.Input(handle).start();
+
+  VN.player.listenForFrameInput((action, iframe) => {
+    // Focus moved into the player iframe (e.g. it was clicked); treat the
+    // player as the focused element and handle the action from there.
+    if (nav.isPlayer(iframe) && nav.current !== iframe) {
+      nav.current = iframe;
+      highlight.show(iframe);
+    }
+    handle(action);
+  });
+
+  // Picking up the trackpad hides the ring; the next d-pad press brings it back.
+  window.addEventListener(
+    'mousemove',
+    (e) => {
+      if (e.isTrusted && (e.movementX || e.movementY)) highlight.hide();
+    },
+    { passive: true }
+  );
+
+  VN.handle = handle;
+})(globalThis);
