@@ -274,6 +274,25 @@ try {
     assert.equal(await evaluate('document.querySelector(".slick-list").scrollLeft'), 0);
   });
 
+  await check('dropout: up/down move between adjacent rows, even after paging one', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("r1-1"))');
+    await press('ArrowUp');
+    assert.match(await focused(), /^r0-\d+$/);
+    await press('ArrowDown');
+    assert.match(await focused(), /^r1-\d+$/);
+    // Page row 1 so its columns hold different items than row 0's.
+    await evaluate('VideoNav.nav.focus(document.getElementById("r1-3"))');
+    await press('ArrowRight');
+    await sleep(700);
+    assert.equal(await focused(), 'r1-4');
+    await press('ArrowUp');
+    assert.match(await focused(), /^r0-\d+$/);
+    await press('ArrowDown');
+    await press('ArrowDown');
+    assert.match(await focused(), /^r2-\d+$/);
+    await evaluate('VideoNav.nav.focus(document.getElementById("r0-11"))');
+  });
+
   await check('dropout: up from rightmost card reaches "View all"', async () => {
     await press('ArrowUp');
     assert.equal(await focused(), 'r0-more');
