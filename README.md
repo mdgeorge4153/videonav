@@ -20,7 +20,12 @@ When the **player is highlighted**: A plays or pauses, left/right seek, and
 up/down move off the player to the rest of the page.
 
 While typing in a search field, keys go to the field. Up, down or Escape
-leaves it.
+leaves it. On the Deck, press **Steam + X** to bring up the on-screen
+keyboard; opening Dropout's search puts the cursor in the box for you.
+
+Dropdowns (e.g. Dropout's season picker) can't be opened by a controller, so
+A starts changing one in place (the ring turns yellow), up/down pick, A
+confirms and B cancels.
 
 Moving the mouse/trackpad hides the ring; the next D-pad press brings it back.
 
