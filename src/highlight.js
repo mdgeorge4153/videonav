@@ -47,6 +47,11 @@
       this.box.style.display = 'none';
     }
 
+    // A different colour while a <select> is being changed with up/down.
+    setEditing(on) {
+      this.box.style.borderColor = on ? '#ffd400' : '#4cc2ff';
+    }
+
     clear() {
       this.target = null;
       this.hide();

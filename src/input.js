@@ -47,7 +47,7 @@
   function isEditable(el) {
     if (!el) return false;
     if (el.isContentEditable) return true;
-    if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+    if (el.tagName === 'TEXTAREA') return true;
     if (el.tagName === 'INPUT') {
       const t = (el.type || 'text').toLowerCase();
       return !['button', 'checkbox', 'radio', 'submit', 'reset', 'image', 'range', 'color', 'file'].includes(t);

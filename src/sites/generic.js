@@ -9,6 +9,7 @@
 //                   it is focused left/right seek and select plays/pauses
 //   filter(el)      optional extra filter on candidates
 //   modalRoot()     optional: element to confine navigation to (open dialog)
+//   closeSelector   inside a modal, what Back clicks to close it
 //   hoverOnFocus    dispatch mouseover/enter on focus (for hover-only menus)
 //   seekSeconds     seek step
 //   carousel(el)    optional: if el is in a carousel, return {root, page(dir)}.
@@ -55,6 +56,8 @@
     selector: GENERIC_SELECTOR,
     playerSelector: 'video',
     modalRoot: defaultModalRoot,
+    closeSelector:
+      '[aria-label*="close" i], [aria-label*="dismiss" i], button.close, .close-button, [data-dismiss]',
     hoverOnFocus: false,
     seekSeconds: 10,
   };

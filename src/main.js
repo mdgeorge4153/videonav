@@ -30,9 +30,7 @@
     }
     const modal = adapter.modalRoot && adapter.modalRoot();
     if (modal) {
-      const close = modal.querySelector(
-        '[aria-label*="close" i], [aria-label*="dismiss" i], button.close, .close-button, [data-dismiss]'
-      );
+      const close = modal.querySelector(adapter.closeSelector);
       if (close) close.click();
       else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       return;
@@ -45,6 +43,14 @@
   }
 
   function handle(action) {
+    if (nav.editing) {
+      // Changing a <select>: up/down (or left/right) pick, A commits, B cancels.
+      if (action === 'up' || action === 'left') nav.stepEdit(-1);
+      else if (action === 'down' || action === 'right') nav.stepEdit(1);
+      else if (action === 'select') nav.endEdit(true);
+      else if (action === 'back') nav.endEdit(false);
+      return true;
+    }
     const cur = nav.current;
     const onPlayer = !!cur && cur.isConnected && nav.isPlayer(cur);
     const step = adapter.seekSeconds;

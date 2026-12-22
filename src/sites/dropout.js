@@ -15,7 +15,13 @@
 //         .slick-slide__card-wrapper[data-index=N]  N = logical item index
 //           .browse-item-card a[href]               the card link
 //
-// TODO: series page, episode list, watch page, search overlay.
+// Series page: .collection-item cards each have an image link
+// (.browse-item-link) and a title link to the same video; season picker is
+// a native <select.js-switch-season>. Share opens a Foundation .reveal-modal.
+// Watch page: section#watch-player > iframe#watch-embed (embed.vhx.tv).
+// Search: .Search-module__overlay toggles __show/__hide.
+//
+// TODO: search results, the player's own UI inside the iframe.
 (function (root) {
   'use strict';
   const VN = root.VideoNav;
@@ -26,6 +32,10 @@
     '.coin', // hero dots
     '#show-menu', // mobile menu checkbox
     '.horizontal-row-header:not(.view-more-container) a', // row title; "View all" is kept
+    // Series page: title link duplicates the thumbnail link right above it.
+    '.browse-item-card:has(.browse-item-link) .browse-item-title a',
+    // Sticky mini-player open/close controls.
+    '[data-sticky-player-close], [data-sticky-player-open]',
   ].join(', ');
 
   function isOwnSite(url) {
@@ -99,9 +109,14 @@
       return null;
     },
     modalRoot() {
-      const search = document.querySelector('.Search-module__overlay:not(.Search-module__hide)');
-      if (search && search.getBoundingClientRect().height > 0) return search;
+      const shown = (el) =>
+        el && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && el.getBoundingClientRect().height > 0;
+      const search = document.querySelector('.Search-module__overlay.Search-module__show');
+      if (shown(search)) return search;
+      const reveal = Array.from(document.querySelectorAll('.reveal-modal')).find(shown);
+      if (reveal) return reveal;
       return VN.genericAdapter.modalRoot();
     },
+    closeSelector: VN.genericAdapter.closeSelector + ', .Search-module__close-button, .close-reveal-modal',
   });
 })(globalThis);

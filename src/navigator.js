@@ -74,8 +74,13 @@
         this.highlight.show(this.current);
         return this.current;
       }
+      // In a modal with a search box, start in the box.
+      const modal = this.adapter.modalRoot && this.adapter.modalRoot();
+      const field =
+        modal && items.find((i) => i.el.matches('input[type="search"], input[placeholder*="search" i]'));
       const player = items.find((i) => this.isPlayer(i.el));
       const start =
+        field ||
         player ||
         spatial.findInitial(items, { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
       if (start) this.focus(start.el);
@@ -158,6 +163,10 @@
         el.focus();
         return true;
       }
+      if (el.tagName === 'SELECT') {
+        this.beginEdit(el);
+        return true;
+      }
       // In a kiosk-mode browser a new tab is a dead end: open in place instead.
       if (el.tagName === 'A' && el.target === '_blank' && el.href && !el.href.startsWith('javascript:')) {
         location.href = el.href;
@@ -170,7 +179,41 @@
       fire(el, 'pointerup', PointerEvent, p);
       fire(el, 'mouseup', MouseEvent, p);
       el.click();
+      // If that opened a dialog or replaced the content (single-page app
+      // navigation), move the ring to the new content without waiting for
+      // the next key press.
+      setTimeout(() => {
+        if (this.current === el && !this.currentValid(this.candidates())) this.ensureFocus();
+      }, 400);
       return true;
+    }
+
+    // Native <select> popups can't be opened without a real click, so we
+    // change the value in place instead.
+    beginEdit(el) {
+      this.editing = { el, original: el.selectedIndex };
+      this.highlight.setEditing(true);
+    }
+
+    stepEdit(delta) {
+      const el = this.editing.el;
+      let i = el.selectedIndex;
+      do {
+        i += delta;
+      } while (i >= 0 && i < el.options.length && el.options[i].disabled);
+      if (i >= 0 && i < el.options.length) el.selectedIndex = i;
+    }
+
+    endEdit(commit) {
+      const { el, original } = this.editing;
+      this.editing = null;
+      this.highlight.setEditing(false);
+      if (!commit) {
+        el.selectedIndex = original;
+      } else if (el.selectedIndex !== original) {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     }
   }
 

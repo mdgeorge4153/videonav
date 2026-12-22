@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!--
+  Minimal imitation of a Dropout series page (season <select>, episode grid
+  with duplicate thumbnail/title links, Foundation share modal) plus the search
+  overlay, for testing the Dropout adapter. Content is made up.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dropout series fixture</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font-family: system-ui, sans-serif; }
+  header { display: flex; gap: 16px; padding: 12px 24px; }
+  header a { color: #eee; }
+  .collection-actions a, .collection-actions button { margin-right: 8px; }
+  .Search-module__overlay { position: fixed; inset: 0; background: #000e; padding: 40px; z-index: 10; }
+  .Search-module__hide { display: none; }
+  .reveal-modal { display: none; position: fixed; top: 100px; left: 200px; width: 400px; background: #333; padding: 20px; z-index: 10; }
+  .reveal-modal.open { display: block; }
+  ul.grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 260px); gap: 16px; }
+  .browse-item-link { display: block; height: 146px; background: #456; position: relative; }
+  .my-list { position: absolute; right: 4px; top: 4px; opacity: 0; }
+  .browse-item-link:hover .my-list { opacity: 1; }
+  section { padding: 0 24px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="#browse" id="nav-browse">Browse</a>
+  <a href="#" id="search-nav-toggle" class="search-link">Search</a>
+</header>
+<div id="search-react-app">
+  <div class="Search-module__content-container Search-module__hide Search-module__overlay" id="search">
+    <div class="Search-module__search-container">
+      <button class="Search-module__close-button" id="search-close">×</button>
+      <div class="SearchForm-module__search-form-container">
+        <input class="SearchForm-module__search-input" id="search-input" placeholder="Search" value="">
+      </div>
+    </div>
+  </div>
+</div>
+<section>
+  <h1>Some Show</h1>
+  <div class="collection-actions">
+    <a href="#trailer" id="trailer" class="btn">Trailer</a>
+    <button class="my-list btn" id="series-my-list">My list</button>
+    <a href="#" id="share" class="btn" data-reveal-id="modal-share">Share</a>
+    <div class="reveal-modal" id="modal-share" data-reveal="">
+      <a class="close-reveal-modal" id="share-close">×</a>
+      <a href="https://www.facebook.com/sharer" id="share-fb">Facebook</a>
+      <form class="form"><input id="share-url" value="https://watch.example/show" type="text"></form>
+    </div>
+  </div>
+</section>
+<section class="episode-container">
+  <form class="select-dropdown-wrapper">
+    <select class="js-switch-season" id="season" data-switch-season="">
+      <option value="s3" selected>Season 3</option>
+      <option value="s2">Season 2</option>
+      <option value="s1">Season 1</option>
+    </select>
+  </form>
+  <ul class="grid" id="episodes"></ul>
+</section>
+<script>
+  const ul = document.getElementById('episodes');
+  for (let i = 0; i < 6; i++) {
+    ul.insertAdjacentHTML('beforeend', `
+      <li class="js-collection-item item-type-video"><div class="browse-item-card"><div class="grid-item-padding">
+        <a href="#ep${i}" id="ep${i}" class="browse-item-link">
+          <div class="browse-image-container"><button class="my-list icon-only" title="Add to my list"></button></div>
+        </a>
+        <div class="padding-small"><div class="browse-item-title"><a href="#ep${i}" id="ep${i}-title"><strong>Episode ${i}</strong></a></div></div>
+      </div></div></li>`);
+  }
+  window.seasonChanges = [];
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-switch-season]')) window.seasonChanges.push(e.target.value);
+  });
+  document.getElementById('search-nav-toggle').addEventListener('click', (e) => {
+    e.preventDefault();
+    const s = document.getElementById('search');
+    s.classList.replace('Search-module__hide', 'Search-module__show');
+  });
+  document.getElementById('search-close').addEventListener('click', () => {
+    document.getElementById('search').classList.replace('Search-module__show', 'Search-module__hide');
+  });
+  document.getElementById('share').addEventListener('click', (e) => {
+    e.preventDefault();
+    document.getElementById('modal-share').classList.add('open');
+  });
+  document.getElementById('share-close').addEventListener('click', () => {
+    document.getElementById('modal-share').classList.remove('open');
+  });
+</script>
+<script src="../../src/spatial.js"></script>
+<script src="../../src/input.js"></script>
+<script src="../../src/highlight.js"></script>
+<script src="../../src/player.js"></script>
+<script src="../../src/navigator.js"></script>
+<script src="../../src/sites/generic.js"></script>
+<script src="../../src/sites/dropout.js"></script>
+<script>
+  VideoNav.sites.find((s) => s.name === 'dropout').matches = () => true;
+</script>
+<script src="../../src/main.js"></script>
+</body>
+</html>

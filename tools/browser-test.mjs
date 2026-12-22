@@ -267,6 +267,60 @@ try {
     await press('ArrowUp');
     assert.equal(await focused(), 'r0-more');
   });
+
+  // ---- Dropout series page + search overlay fixture ----
+  await send('Page.navigate', { url: pathToFileURL(resolve(here, '../test/fixtures/dropout-series.html')).href });
+  await sleep(1000);
+
+  await check('series: one stop per episode (title link skipped)', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("ep0"))');
+    await press('ArrowRight');
+    assert.equal(await focused(), 'ep1');
+    await press('ArrowLeft');
+    await press('ArrowDown');
+    assert.equal(await focused(), 'ep4');
+  });
+
+  await check('series: season select is changed with up/down, A commits, B cancels', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("season"))');
+    await press('Enter');
+    await press('ArrowDown');
+    assert.equal(await evaluate('document.getElementById("season").value'), 's2');
+    assert.deepEqual(await evaluate('window.seasonChanges'), []);
+    await press('Enter');
+    assert.deepEqual(await evaluate('window.seasonChanges'), ['s2']);
+    await press('Enter');
+    await press('ArrowDown');
+    await press('Escape');
+    assert.equal(await evaluate('document.getElementById("season").value'), 's2');
+    assert.deepEqual(await evaluate('window.seasonChanges'), ['s2']);
+    // Out of editing mode, down navigates again.
+    await press('ArrowDown');
+    assert.match(await focused(), /^ep\d$/);
+  });
+
+  await check('series: share opens a modal, focus moves into it, back closes it', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("share"))');
+    await press('Enter');
+    assert.equal(await evaluate('document.getElementById("modal-share").classList.contains("open")'), true);
+    const inModal = await evaluate('document.getElementById("modal-share").contains(VideoNav.nav.current)');
+    assert.equal(inModal, true);
+    await press('Escape'); // leaves the URL field
+    await press('Escape'); // closes the modal
+    assert.equal(await evaluate('document.getElementById("modal-share").classList.contains("open")'), false);
+  });
+
+  await check('search: opening it puts focus in the search box; back blurs then closes', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("search-nav-toggle"))');
+    await press('Enter');
+    assert.equal(await evaluate('document.activeElement.id'), 'search-input');
+    await send('Input.insertText', { text: 'noise' });
+    assert.equal(await evaluate('document.getElementById("search-input").value'), 'noise');
+    await press('Escape');
+    assert.notEqual(await evaluate('document.activeElement.id'), 'search-input');
+    await press('Escape');
+    assert.equal(await evaluate('document.getElementById("search").classList.contains("Search-module__hide")'), true);
+  });
 } finally {
   ws?.close();
   chrome.kill();
