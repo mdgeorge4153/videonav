@@ -247,20 +247,31 @@ try {
   await check('dropout: right at the end of the visible cards pages the slick row', async () => {
     await evaluate('VideoNav.nav.focus(document.getElementById("r0-3"))');
     await press('ArrowRight');
-    await sleep(400);
+    await sleep(700);
     assert.equal(await focused(), 'r0-4');
+    // The carousel's clip box must never be scrolled; that misaligns the row.
+    assert.equal(await evaluate('document.querySelector(".slick-list").scrollLeft'), 0);
+    const inView = await evaluate(`(() => {
+      const r = document.getElementById("r0-4").getBoundingClientRect();
+      const l = document.querySelector(".slick-list").getBoundingClientRect();
+      return r.left >= l.left - 2 && r.right <= l.right + 2;
+    })()`);
+    assert.equal(inView, true, 'r0-4 should be inside the visible row');
   });
 
   await check('dropout: wraps around at the end of a row and back', async () => {
-    for (let i = 4; i < 11; i++) await press('ArrowRight');
-    await sleep(400);
+    for (let i = 4; i < 11; i++) {
+      await press('ArrowRight');
+      if (i === 7) await sleep(700); // that press paged the row
+    }
     assert.equal(await focused(), 'r0-11');
     await press('ArrowRight');
-    await sleep(400);
+    await sleep(700);
     assert.equal(await focused(), 'r0-0');
     await press('ArrowLeft');
-    await sleep(400);
+    await sleep(700);
     assert.equal(await focused(), 'r0-11');
+    assert.equal(await evaluate('document.querySelector(".slick-list").scrollLeft'), 0);
   });
 
   await check('dropout: up from rightmost card reaches "View all"', async () => {

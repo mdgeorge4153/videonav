@@ -27,6 +27,40 @@
     return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, view: window };
   }
 
+  // Bring el into view. Unlike el.scrollIntoView(), this never scrolls
+  // overflow:hidden containers: JS carousels (Slick etc.) clip with
+  // overflow:hidden and position slides with transforms, and scrolling their
+  // clip container sideways leaves the row permanently misaligned.
+  function reveal(el) {
+    const MARGIN = 16;
+    let pinned = false; // inside a fixed/sticky header: don't scroll the page
+    const r = el.getBoundingClientRect();
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.position === 'fixed' || cs.position === 'sticky') pinned = true;
+      const scrollX = (cs.overflowX === 'auto' || cs.overflowX === 'scroll') && p.scrollWidth > p.clientWidth;
+      const scrollY = (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && p.scrollHeight > p.clientHeight;
+      if (!scrollX && !scrollY) continue;
+      const pr = p.getBoundingClientRect();
+      let dx = 0;
+      let dy = 0;
+      if (scrollX) {
+        if (r.left < pr.left) dx = r.left - pr.left - MARGIN;
+        else if (r.right > pr.right) dx = r.right - pr.right + MARGIN;
+      }
+      if (scrollY) {
+        if (r.top < pr.top) dy = r.top - pr.top - MARGIN;
+        else if (r.bottom > pr.bottom) dy = r.bottom - pr.bottom + MARGIN;
+      }
+      if (dx || dy) p.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+    }
+    if (pinned) return;
+    // Keep the focused row vertically centred, TV-style.
+    const vh = window.innerHeight;
+    const dy = r.height >= vh ? r.top - MARGIN : r.top + r.height / 2 - vh / 2;
+    if (Math.abs(dy) > 4) window.scrollBy({ top: dy, behavior: 'smooth' });
+  }
+
   // Poll until fn() returns something truthy, or give up after `timeout` ms.
   function waitFor(fn, timeout = 1500, interval = 50) {
     return new Promise((resolve) => {
@@ -147,7 +181,7 @@
       // caret in a text field, where it would swallow Enter and letter keys.
       const active = document.activeElement;
       if (active && active !== el && VN.isEditable(active)) active.blur();
-      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+      reveal(el);
       if (this.adapter.hoverOnFocus) {
         fire(el, 'pointerover', PointerEvent, pointAt(el));
         fire(el, 'mouseover', MouseEvent, pointAt(el));

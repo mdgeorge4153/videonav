@@ -27,7 +27,7 @@
   .horizontal-row-header a { color: #eee; }
   .slick-slider { position: relative; }
   .slick-list { overflow: hidden; margin: 0 30px; }
-  .slick-track { display: flex; transition: transform 200ms; }
+  .slick-track { display: flex; transition: transform 500ms; }
   .slick-slide { flex: 0 0 250px; padding-right: 10px; box-sizing: border-box; }
   .browse-item-card a { display: block; height: 140px; background: #456; color: #fff; }
   .slick-arrow { position: absolute; top: 50px; z-index: 2; }
@@ -121,9 +121,10 @@
       });
     };
     render();
-    // Like react-slick, mark the new active slides only after the animation.
-    row.querySelector('.slick-next').onclick = () => { start = (start + PER) % N; setTimeout(render, 250); };
-    row.querySelector('.slick-prev').onclick = () => { start = (start - PER + N) % N; setTimeout(render, 250); };
+    // Like react-slick: new slides are marked active as soon as the slide
+    // animation starts, not when it ends.
+    row.querySelector('.slick-next').onclick = () => { start = (start + PER) % N; render(); };
+    row.querySelector('.slick-prev').onclick = () => { start = (start - PER + N) % N; render(); };
     return row;
   }
   for (let r = 0; r < 3; r++) document.getElementById('rows').appendChild(makeRow(r));

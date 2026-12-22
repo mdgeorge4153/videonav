@@ -71,14 +71,23 @@
     const wrapper = el.closest('.slick-slide__card-wrapper');
     const arrow = slider.querySelector(dir === 'right' ? '.slick-next' : '.slick-prev');
     if (!wrapper || !arrow || arrow.classList.contains('slick-disabled')) return Promise.resolve(null);
+    const list = slider.querySelector('.slick-list');
     const n = slider.querySelectorAll('.slick-slide:not(.slick-cloned)').length;
     const target = (Number(wrapper.dataset.index) + (dir === 'right' ? 1 : -1) + n) % n;
+    if (list) list.scrollLeft = 0; // undo any stray scroll of the clip box
     arrow.click();
-    return VN.waitFor(() =>
-      slider.querySelector(
+    // react-slick marks the new slides active as soon as the animation
+    // *starts*, so also wait until the card has actually slid into the
+    // visible area before focusing it.
+    return VN.waitFor(() => {
+      const a = slider.querySelector(
         `.slick-slide[aria-hidden="false"] .slick-slide__card-wrapper[data-index="${target}"] a[href]`
-      )
-    );
+      );
+      if (!a || !list) return a;
+      const r = a.getBoundingClientRect();
+      const lr = list.getBoundingClientRect();
+      return r.left >= lr.left - 2 && r.right <= lr.right + 2 ? a : null;
+    }, 2000);
   }
 
   function pageHero(carousel, dir) {
