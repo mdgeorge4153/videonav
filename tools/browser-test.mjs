@@ -274,6 +274,21 @@ try {
     assert.equal(await evaluate('document.querySelector(".slick-list").scrollLeft'), 0);
   });
 
+  await check('dropout: a second press while a row is paging is queued, not misdirected', async () => {
+    await evaluate('VideoNav.nav.focus(document.getElementById("r2-3"))');
+    const code = 39;
+    const key = { key: 'ArrowRight', windowsVirtualKeyCode: code, nativeVirtualKeyCode: code };
+    // Two quick presses: the first pages the row, the second lands mid-animation.
+    for (let i = 0; i < 2; i++) {
+      await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+      await sleep(100);
+      assert.match((await focused()) || '', /^r2-/, 'focus left the row mid-page');
+    }
+    await sleep(900);
+    assert.equal(await focused(), 'r2-5');
+  });
+
   await check('dropout: up/down move between adjacent rows, even after paging one', async () => {
     await evaluate('VideoNav.nav.focus(document.getElementById("r1-1"))');
     await press('ArrowUp');

@@ -103,6 +103,8 @@
     }
 
     ensureFocus() {
+      // Mid-page the old card is already hidden; the new one is coming.
+      if (this.paging) return this.current;
       const items = this.candidates();
       if (this.currentValid(items)) {
         this.highlight.show(this.current);
@@ -112,9 +114,17 @@
       const modal = this.adapter.modalRoot && this.adapter.modalRoot();
       const field =
         modal && items.find((i) => i.el.matches('input[type="search"], input[placeholder*="search" i]'));
+      // If what we had focused vanished, pick whatever is now nearest to
+      // where it was, rather than starting over from the top of the page.
+      let nearest = null;
+      if (this.lastPos && !field) {
+        const p = { x: this.lastPos.x - window.scrollX, y: this.lastPos.y - window.scrollY };
+        nearest = spatial.findNearest(p, items.filter((i) => !modal || modal.contains(i.el)));
+      }
       const player = items.find((i) => this.isPlayer(i.el));
       const start =
         field ||
+        nearest ||
         player ||
         spatial.findInitial(items, { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
       if (start) this.focus(start.el);
@@ -122,6 +132,12 @@
     }
 
     move(dir) {
+      if (this.paging) {
+        // Apply it once the carousel has finished turning (keeps fast or
+        // held presses from being lost, and from acting on a stale page).
+        this.pendingDir = dir;
+        return;
+      }
       const items = this.candidates();
       if (!this.currentValid(items)) {
         // First press (or the focused thing vanished): just show where we are.
@@ -164,6 +180,9 @@
       } finally {
         this.paging = false;
       }
+      const pending = this.pendingDir;
+      this.pendingDir = null;
+      if (pending) this.move(pending);
     }
 
     focus(el) {
@@ -174,6 +193,8 @@
         fire(prev, 'mouseleave', MouseEvent, Object.assign(pointAt(prev), { bubbles: false }));
       }
       this.current = el;
+      const r = el.getBoundingClientRect();
+      this.lastPos = { x: r.left + r.width / 2 + window.scrollX, y: r.top + r.height / 2 + window.scrollY };
       if (typeof el.focus === 'function' && el.tagName !== 'IFRAME') {
         el.focus({ preventScroll: true });
       }

@@ -108,6 +108,22 @@
     return best;
   }
 
+  // The item whose centre is nearest to point {x, y}. Used to recover when
+  // the focused element disappears (re-render, carousel paging).
+  function findNearest(point, items) {
+    let best = null;
+    let bestD = Infinity;
+    for (const item of items) {
+      const c = center(item.rect);
+      const d = Math.hypot(c.x - point.x, c.y - point.y);
+      if (d < bestD) {
+        best = item;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
   function area(r) {
     return Math.max(0, r.right - r.left) * Math.max(0, r.bottom - r.top);
   }
@@ -127,7 +143,7 @@
     });
   }
 
-  const api = { score, findBest, findInitial, dedupeNested };
+  const api = { score, findBest, findInitial, findNearest, dedupeNested };
   root.VideoNav = root.VideoNav || {};
   root.VideoNav.spatial = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { findBest, findInitial, dedupeNested, score } = require('../src/spatial.js');
+const { findBest, findInitial, findNearest, dedupeNested, score } = require('../src/spatial.js');
 
 const rect = (left, top, w, h) => ({ left, top, right: left + w, bottom: top + h });
 const item = (name, r) => ({ name, rect: r });
@@ -82,4 +82,10 @@ test('left/right never jump to a different row', () => {
   const nextRow = rect(150, 80, 100, 60);
   assert.strictEqual(score(from, nextRow, 'right'), null);
   assert.notStrictEqual(score(from, nextRow, 'down'), null);
+});
+
+test('findNearest picks the item closest to a point', () => {
+  const items = [item('a', rect(0, 0, 100, 60)), item('b', rect(300, 0, 100, 60)), item('c', rect(0, 200, 100, 60))];
+  assert.strictEqual(findNearest({ x: 320, y: 40 }, items).name, 'b');
+  assert.strictEqual(findNearest({ x: 40, y: 170 }, items).name, 'c');
 });
