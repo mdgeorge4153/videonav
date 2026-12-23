@@ -121,5 +121,43 @@
     }
   }
 
+  // An invisible full-page sheet that sits under the ring while you use the
+  // controller. A browser can't move the real cursor, so wherever it was left
+  // it would otherwise keep triggering hover popups (Netflix's card previews);
+  // with the sheet on top, the page never sees the cursor. It also hides the
+  // cursor. Any real mouse use (move, scroll, press) removes it at once.
+  class HoverShield {
+    constructor(onMouse) {
+      this.el = document.createElement('div');
+      this.el.setAttribute('data-videonav', 'shield');
+      Object.assign(this.el.style, {
+        position: 'fixed',
+        inset: '0',
+        zIndex: '2147483646',
+        background: 'transparent',
+        cursor: 'none',
+      });
+      const off = (e) => {
+        if (e.type === 'mousemove' && !(e.movementX || e.movementY)) return;
+        this.off();
+        if (onMouse) onMouse();
+      };
+      for (const t of ['mousemove', 'wheel', 'pointerdown']) this.el.addEventListener(t, off, { passive: true });
+      document.addEventListener('fullscreenchange', () => this.active && this.on());
+    }
+
+    on() {
+      this.active = true;
+      const parent = document.fullscreenElement || document.documentElement;
+      if (this.el.parentNode !== parent) parent.appendChild(this.el);
+    }
+
+    off() {
+      this.active = false;
+      this.el.remove();
+    }
+  }
+
   VN.Highlight = Highlight;
+  VN.HoverShield = HoverShield;
 })(globalThis);

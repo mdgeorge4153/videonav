@@ -98,7 +98,13 @@
     return false;
   }
 
-  new VN.Input(handle).start();
+  const shield = new VN.HoverShield(() => highlight.hide());
+  shield.on();
+
+  new VN.Input((action, source) => {
+    shield.on();
+    return handle(action, source);
+  }).start();
 
   VN.player.listenForFrameInput((action, iframe) => {
     // Focus moved into the player iframe (e.g. it was clicked); treat the
@@ -110,11 +116,15 @@
     handle(action);
   });
 
-  // Picking up the trackpad hides the ring; the next d-pad press brings it back.
+  // Picking up the trackpad hides the ring (and drops the hover shield,
+  // above); the next d-pad press brings both back.
   window.addEventListener(
     'mousemove',
     (e) => {
-      if (e.isTrusted && (e.movementX || e.movementY)) highlight.hide();
+      if (e.isTrusted && (e.movementX || e.movementY)) {
+        highlight.hide();
+        shield.off();
+      }
     },
     { passive: true }
   );

@@ -39,6 +39,9 @@ A starts changing one in place (the ring turns yellow), up/down pick, A
 confirms and B cancels.
 
 Moving the mouse/trackpad hides the ring; the next D-pad press brings it back.
+While you're using the controller, an invisible sheet over the page stops a
+parked mouse cursor from triggering hover popups (and hides the cursor); any
+real mouse use removes it.
 
 ## Install (development)
 
