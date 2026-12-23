@@ -36,9 +36,41 @@
     '[role="checkbox"]',
     '[role="switch"]',
     '[tabindex]:not([tabindex="-1"])',
+    // Custom-styled checkboxes hide the real <input> behind its label; the
+    // navigator keeps a label only when its control isn't itself navigable.
+    'label[for]',
   ].join(', ');
 
+  function visible(el) {
+    if (!el || (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  // An open custom dropdown: {trigger, menu}, or null. Signalled by a
+  // trigger with aria-expanded="true"; the menu is its aria-controls target
+  // or, failing that, the last visible role=menu/listbox (often portalled
+  // outside the dialog that holds the trigger).
+  function openMenu() {
+    const triggers = document.querySelectorAll('[aria-expanded="true"][aria-haspopup]');
+    for (let i = triggers.length - 1; i >= 0; i--) {
+      const trigger = triggers[i];
+      const id = trigger.getAttribute('aria-controls');
+      let menu = id && document.getElementById(id);
+      if (!visible(menu)) {
+        menu = Array.from(document.querySelectorAll('[role="menu"], [role="listbox"]')).reverse().find(visible);
+      }
+      if (visible(menu)) return { trigger, menu };
+    }
+    return null;
+  }
+  VN.openMenu = openMenu;
+
   function defaultModalRoot() {
+    const m = openMenu();
+    if (m) return m.menu;
     const dialogs = document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]');
     // The last one in document order is usually the top-most.
     for (let i = dialogs.length - 1; i >= 0; i--) {

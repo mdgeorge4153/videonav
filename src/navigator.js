@@ -4,13 +4,48 @@
   const VN = (root.VideoNav = root.VideoNav || {});
   const { spatial } = VN;
 
-  function isShown(el) {
+  // Fraction of el's area not clipped away by overflow:hidden/clip ancestors.
+  // JS carousels (Netflix, Slick) keep off-screen cards in the DOM, laid out
+  // beyond a clipping box; they must not count as navigable. Scrollable
+  // (auto/scroll) ancestors don't count: reveal() can scroll to those items.
+  // `cache` maps ancestor -> clip info, shared across one candidates() pass.
+  const MIN_VISIBLE_FRACTION = 0.6;
+  function unclippedFraction(el, r, cache) {
+    let left = r.left;
+    let top = r.top;
+    let right = r.right;
+    let bottom = r.bottom;
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      let c = cache.get(p);
+      if (c === undefined) {
+        const cs = getComputedStyle(p);
+        const clipX = cs.overflowX === 'hidden' || cs.overflowX === 'clip';
+        const clipY = cs.overflowY === 'hidden' || cs.overflowY === 'clip';
+        c = { clipX, clipY, rect: clipX || clipY ? p.getBoundingClientRect() : null, fixed: cs.position === 'fixed' };
+        cache.set(p, c);
+      }
+      if (c.clipX) {
+        left = Math.max(left, c.rect.left);
+        right = Math.min(right, c.rect.right);
+      }
+      if (c.clipY) {
+        top = Math.max(top, c.rect.top);
+        bottom = Math.min(bottom, c.rect.bottom);
+      }
+      if (right <= left || bottom <= top) return 0;
+      if (c.fixed) break; // ancestors of a fixed box don't clip it
+    }
+    return ((right - left) * (bottom - top)) / (r.width * r.height);
+  }
+
+  function isShown(el, cache = new Map()) {
     if (el.closest('[aria-hidden="true"], [inert], [data-videonav]')) return false;
     if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
       return false;
     }
     const r = el.getBoundingClientRect();
-    return r.width >= 2 && r.height >= 2;
+    if (r.width < 2 || r.height < 2) return false;
+    return unclippedFraction(el, r, cache) >= MIN_VISIBLE_FRACTION;
   }
 
   function rectOf(el) {
@@ -75,6 +110,27 @@
     });
   }
 
+  // Like waitFor, but fn's element must also have stopped moving (same
+  // position on two consecutive polls): carousels report the new slides
+  // before their slide animation has finished.
+  function waitForSettled(fn, timeout = 2000) {
+    let lastEl = null;
+    let lastKey = null;
+    return waitFor(() => {
+      const el = fn();
+      if (!el) {
+        lastEl = null;
+        return null;
+      }
+      const r = el.getBoundingClientRect();
+      const key = r.left + ',' + r.top;
+      const settled = el === lastEl && key === lastKey;
+      lastEl = el;
+      lastKey = key;
+      return settled ? el : null;
+    }, timeout);
+  }
+
   class Navigator {
     constructor(adapter, highlight) {
       this.adapter = adapter;
@@ -90,7 +146,12 @@
       const a = this.adapter;
       const scope = (a.modalRoot && a.modalRoot()) || document;
       const sel = a.playerSelector ? a.selector + ', ' + a.playerSelector : a.selector;
-      let els = Array.from(scope.querySelectorAll(sel)).filter(isShown);
+      const clipCache = new Map();
+      let els = Array.from(scope.querySelectorAll(sel)).filter((el) => isShown(el, clipCache));
+      // A label is a stop only if its control isn't one already (styled
+      // checkboxes): otherwise label + input would be two stops.
+      const shown = new Set(els);
+      els = els.filter((el) => el.tagName !== 'LABEL' || !el.control || !shown.has(el.control));
       if (a.filter) els = els.filter((el) => a.filter(el));
       const items = els.map((el) => ({ el, rect: rectOf(el) }));
       return spatial.dedupeNested(items, (outer, inner) => outer.el !== inner.el && outer.el.contains(inner.el));
@@ -165,6 +226,14 @@
       const best = spatial.findBest(rectOf(cur), others, dir);
       if (best) {
         this.focus(best.el);
+      } else if (this.isPlayer(cur) && this.adapter.revealControls && !this.revealing) {
+        // Player controls are hidden while idle; wake them, then try again.
+        this.revealing = true;
+        this.adapter.revealControls(cur);
+        setTimeout(() => {
+          this.move(dir);
+          this.revealing = false;
+        }, 250);
       } else if (dir === 'up' || dir === 'down') {
         // Nothing further that way on screen: scroll to reveal more content.
         window.scrollBy({ top: (dir === 'down' ? 1 : -1) * window.innerHeight * 0.6, behavior: 'smooth' });
@@ -274,4 +343,6 @@
 
   VN.Navigator = Navigator;
   VN.waitFor = waitFor;
+  VN.waitForSettled = waitForSettled;
+  VN.isShown = isShown;
 })(globalThis);
