@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<!--
+  Minimal imitation of Dropout's browse page DOM (hero .carousel + react-slick
+  rows), with a tiny fake carousel behaviour, for testing the Dropout adapter.
+  Structure follows a real rendered page; content is made up.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dropout browse fixture</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font-family: system-ui, sans-serif; }
+  header { display: flex; gap: 16px; padding: 12px 24px; }
+  header a { color: #eee; }
+  #show-menu { display: none; }
+  .carousel { position: relative; height: 300px; margin-bottom: 24px; }
+  .slide { position: absolute; inset: 0; background: #234; }
+  .slide-bg-img { width: 100%; height: 300px; display: block; }
+  .slide-layout-container { position: absolute; left: 40px; bottom: 30px; }
+  .slide-button { display: inline-block; padding: 8px 14px; background: #fe3; color: #000; margin-right: 8px; }
+  .carousel-arrow { position: absolute; top: 130px; }
+  .carousel-arrow--left { left: 4px; } .carousel-arrow--right { right: 4px; }
+  .coins { position: absolute; bottom: 4px; left: 50%; }
+  .browse-row { margin: 0 24px 24px; }
+  .row-head .row { display: flex; justify-content: space-between; }
+  .horizontal-row-header { font-size: 18px; margin: 4px 0; }
+  .horizontal-row-header a { color: #eee; }
+  .slick-slider { position: relative; }
+  .slick-list { overflow: hidden; margin: 0 30px; }
+  .slick-track { display: flex; transition: transform 500ms; }
+  .slick-slide { flex: 0 0 250px; padding-right: 10px; box-sizing: border-box; }
+  .browse-item-card a { display: block; height: 140px; background: #456; color: #fff; }
+  .slick-arrow { position: absolute; top: 50px; z-index: 2; }
+  .slick-prev { left: 0; } .slick-next { right: 0; }
+</style>
+</head>
+<body>
+<header>
+  <input type="checkbox" id="show-menu" role="button">
+  <a href="#browse" id="nav-browse" class="browse-link">Browse</a>
+  <a href="#d20" id="nav-d20" class="browse-link">Dimension 20</a>
+  <a href="https://store.example.com/" id="nav-store" target="_blank">Store</a>
+</header>
+<main>
+  <div class="carousel" id="hero">
+    <div class="carousel-slides"></div>
+    <span class="block carousel-navigation-container"><div class="carousel-layout-container">
+      <div class="coins"><button class="coin"></button><button class="coin"></button><button class="coin"></button></div>
+      <button class="carousel-arrow carousel-arrow--left">&lt;</button>
+      <button class="carousel-arrow carousel-arrow--right">&gt;</button>
+    </div></span>
+  </div>
+  <div class="browse-rows" id="rows"></div>
+</main>
+<script>
+  // --- hero ---
+  const slidesEl = document.querySelector('.carousel-slides');
+  const HERO = 3;
+  for (let i = 0; i < HERO; i++) {
+    slidesEl.insertAdjacentHTML('beforeend', `
+      <div class="slide show-cursor-pointer" role="presentation" style="display:none; z-index:0">
+        <div class="slide-bg"><div class="slide-layout-container slide-layout-featured">
+          <span class="slide-bg-img-wrapper"><a href="#hero-bg-${i}" class="block"><img class="slide-bg-img" alt="Slide"></a></span>
+        </div></div>
+        <div class="slide-layout-container"><div class="slide-content">
+          <div class="slide-title">Hero ${i}</div>
+          <div class="slide-buttons">
+            <a class="btn slide-button" id="hero-${i}-watch" href="#watch-${i}">Watch now</a>
+            <a class="btn slide-button slide-button--alt" id="hero-${i}-trailer" href="#trailer-${i}">Trailer</a>
+          </div>
+        </div></div>
+      </div>`);
+  }
+  let heroIdx = 0;
+  function showHero(prev, next) {
+    const s = slidesEl.children;
+    for (const el of s) { el.style.display = 'none'; el.style.zIndex = '0'; }
+    // Like the real site: during the transition the old slide stays displayed underneath.
+    if (prev !== null) { s[prev].style.display = 'block'; s[prev].style.zIndex = '0'; }
+    s[next].style.display = 'block'; s[next].style.zIndex = '1';
+    setTimeout(() => { if (prev !== null && prev !== heroIdx) s[prev].style.display = 'none'; }, 300);
+  }
+  showHero(null, 0);
+  document.querySelector('.carousel-arrow--right').onclick = () => { const p = heroIdx; heroIdx = (heroIdx + 1) % HERO; showHero(p, heroIdx); };
+  document.querySelector('.carousel-arrow--left').onclick = () => { const p = heroIdx; heroIdx = (heroIdx + HERO - 1) % HERO; showHero(p, heroIdx); };
+
+  // --- slick rows: 12 items, 4 visible, page by 4, wraps ---
+  const N = 12, PER = 4, W = 250;
+  function makeRow(r) {
+    const row = document.createElement('div');
+    row.className = 'row browse-row full-width';
+    let slides = '';
+    for (let i = 0; i < N; i++) {
+      slides += `<div data-index="${i}" class="slick-slide" tabindex="-1" aria-hidden="true">
+        <div><div data-index="${i}" class="slick-slide__card-wrapper false" tabindex="-1">
+          <div class="card-enter horizontal-row-item"><div class="browse-item-card item-type-video">
+            <div class="browse-item-title"><div class="inline-block">
+              <button class="has-background icon-only icon-watchlist-add" aria-label="Add to my list" style="visibility:hidden">My list</button>
+            </div><a id="r${r}-${i}" href="#r${r}-${i}">Row ${r} item ${i}</a></div>
+          </div></div>
+        </div></div></div>`;
+    }
+    row.innerHTML = `
+      <div class="horizontal-row-container row-head"><div class="row">
+        <h1 class="horizontal-row-header"><a id="r${r}-title" href="#row-${r}">Row ${r}</a></h1>
+        <h1 class="view-more-container horizontal-row-header"><a id="r${r}-more" href="#row-${r}" class="view-more-link"><span>View all</span></a></h1>
+      </div></div>
+      <div class="horizontal-row-container horizontal-row"><div class="slick-slider slick-initialized" dir="ltr">
+        <button class="slick-arrow slick-prev browse-left-arrow">&lt;</button>
+        <div class="slick-list"><div class="slick-track">${slides}</div></div>
+        <button class="slick-arrow slick-next browse-right-arrow">&gt;</button>
+      </div></div>`;
+    let start = 0;
+    const track = row.querySelector('.slick-track');
+    const render = () => {
+      track.style.transform = `translate3d(${-start * W}px,0,0)`;
+      row.querySelectorAll('.slick-slide').forEach((s, i) => {
+        const on = i >= start && i < start + PER;
+        s.setAttribute('aria-hidden', String(!on));
+        s.classList.toggle('slick-active', on);
+      });
+    };
+    render();
+    // Like react-slick: new slides are marked active as soon as the slide
+    // animation starts, not when it ends.
+    row.querySelector('.slick-next').onclick = () => { start = (start + PER) % N; render(); };
+    row.querySelector('.slick-prev').onclick = () => { start = (start - PER + N) % N; render(); };
+    return row;
+  }
+  for (let r = 0; r < 3; r++) document.getElementById('rows').appendChild(makeRow(r));
+</script>
+<script src="../../src/spatial.js"></script>
+<script src="../../src/input.js"></script>
+<script src="../../src/highlight.js"></script>
+<script src="../../src/player.js"></script>
+<script src="../../src/navigator.js"></script>
+<script src="../../src/sites/generic.js"></script>
+<script src="../../src/sites/dropout.js"></script>
+<script>
+  // Force the Dropout adapter on this file:// page.
+  VideoNav.sites.find((s) => s.name === 'dropout').matches = () => true;
+</script>
+<script src="../../src/main.js"></script>
+</body>
+</html>
