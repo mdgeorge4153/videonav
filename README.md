@@ -11,7 +11,7 @@ A Chrome extension that makes streaming sites usable with a controller (or
 just the arrow keys), aimed at the Steam Deck. A highlight ring moves between
 links, cards and buttons with the D-pad; the video player is one of the stops.
 
-Supported: **Dropout**, **Netflix** (early). Disney+ is planned.
+Supported: **Dropout**, **Netflix** (early), **Disney+** (early; not yet tried on the real site).
 
 **Just want to install it on a Steam Deck?** See
 [INSTALL-STEAMDECK.md](INSTALL-STEAMDECK.md).
@@ -103,6 +103,7 @@ field list in `src/sites/generic.js`). Then add the file and the site's URL
 patterns (including any player iframe origin) to `manifest.json`.
 
 Saved pages for working on selectors go in `samples/` (git-ignored: they
-contain account details). Save the *rendered* page, not "Save As": in the
-browser console run `copy(document.documentElement.outerHTML)` and paste
+contain account details). Save the *rendered* page, not "Save As": paste
+`tools/capture-page.js` into the browser console (it also captures web
+components' shadow DOM), then run `copy(window.__videonavCapture)` and paste
 into a file.

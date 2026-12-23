@@ -4,6 +4,36 @@
   const VN = (root.VideoNav = root.VideoNav || {});
   const { spatial } = VN;
 
+  // Parent in the flattened tree: steps out of a shadow root to its host.
+  function composedParent(el) {
+    if (el.parentElement) return el.parentElement;
+    const root = el.getRootNode && el.getRootNode();
+    return root && root.host ? root.host : null;
+  }
+
+  // el.closest() that also looks past shadow-root boundaries.
+  function closestComposed(el, sel) {
+    for (let e = el; e; e = composedParent(e)) if (e.matches(sel)) return e;
+    return null;
+  }
+
+  // querySelectorAll that also searches open shadow roots (web components).
+  function queryAllDeep(root, sel) {
+    const out = Array.from(root.querySelectorAll(sel));
+    (function walk(r) {
+      for (const el of r.querySelectorAll('*')) {
+        if (el.shadowRoot) {
+          out.push(...el.shadowRoot.querySelectorAll(sel));
+          walk(el.shadowRoot);
+        }
+      }
+    })(root);
+    return out;
+  }
+  const queryAllShallow = (root, sel) => Array.from(root.querySelectorAll(sel));
+  // Switched to queryAllDeep for adapters that set shadowDom: true.
+  VN.queryAll = queryAllShallow;
+
   // Fraction of el's area not clipped away by overflow:hidden/clip ancestors.
   // JS carousels (Netflix, Slick) keep off-screen cards in the DOM, laid out
   // beyond a clipping box; they must not count as navigable. Scrollable
@@ -15,7 +45,7 @@
     let top = r.top;
     let right = r.right;
     let bottom = r.bottom;
-    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    for (let p = composedParent(el); p && p !== document.body && p !== document.documentElement; p = composedParent(p)) {
       let c = cache.get(p);
       if (c === undefined) {
         const cs = getComputedStyle(p);
@@ -39,7 +69,7 @@
   }
 
   function isShown(el, cache = new Map()) {
-    if (el.closest('[aria-hidden="true"], [inert], [data-videonav]')) return false;
+    if (closestComposed(el, '[aria-hidden="true"], [inert], [data-videonav], [aria-disabled="true"]')) return false;
     if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
       return false;
     }
@@ -138,16 +168,31 @@
       this.current = null;
     }
 
+    // playerSelector may be a function, for sites where the same element is
+    // a real player on some pages and a background trailer on others.
+    playerSelector() {
+      const p = this.adapter.playerSelector;
+      return (typeof p === 'function' ? p() : p) || '';
+    }
+
     isPlayer(el) {
-      return !!el && !!this.adapter.playerSelector && el.matches(this.adapter.playerSelector);
+      const sel = this.playerSelector();
+      return !!el && !!sel && el.matches(sel);
     }
 
     candidates() {
       const a = this.adapter;
       const scope = (a.modalRoot && a.modalRoot()) || document;
-      const sel = a.playerSelector ? a.selector + ', ' + a.playerSelector : a.selector;
+      const playerSel = this.playerSelector();
+      const sel = playerSel ? a.selector + ', ' + playerSel : a.selector;
       const clipCache = new Map();
-      let els = Array.from(scope.querySelectorAll(sel)).filter((el) => isShown(el, clipCache));
+      let els = VN.queryAll(scope, sel).filter((el) => isShown(el, clipCache));
+      // Drop containers that are only focusable via tabindex (tab strips,
+      // list wrappers doing roving focus) when they hold real controls.
+      const strong = VN.STRONG_SELECTOR;
+      els = els.filter(
+        (el) => el.matches(strong) || this.isPlayer(el) || !els.some((o) => o !== el && el.contains(o))
+      );
       // A label is a stop only if its control isn't one already (styled
       // checkboxes): otherwise label + input would be two stops.
       const shown = new Set(els);
@@ -345,4 +390,6 @@
   VN.waitFor = waitFor;
   VN.waitForSettled = waitForSettled;
   VN.isShown = isShown;
+  VN.queryAllDeep = queryAllDeep;
+  VN.closestComposed = closestComposed;
 })(globalThis);
