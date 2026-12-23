@@ -1,5 +1,11 @@
 # VideoNav
 
+> **Disclaimer:** this project is vibe coded. It was written almost
+> entirely by an AI assistant (Claude), and the code has only been skimmed,
+> not carefully reviewed. It's been tried by hand on a few sites, but expect
+> rough edges, and read the code before relying on it for anything that
+> matters. Bug reports are welcome.
+
 A Chrome extension that makes streaming sites usable with a controller (or
 just the arrow keys), aimed at the Steam Deck. A highlight ring moves between
 links, cards and buttons with the D-pad; the video player is one of the stops.
