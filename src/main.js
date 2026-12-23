@@ -6,6 +6,7 @@
   VN.started = true;
 
   const adapter = VN.pickAdapter();
+  if (adapter.shadowDom) VN.queryAll = VN.queryAllDeep;
 
   if (window !== window.top) {
     VN.player.startFrameAgent(adapter);

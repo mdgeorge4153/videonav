@@ -15,13 +15,15 @@
 //   carousel(el)    optional: if el is in a carousel, return {root, page(dir)}.
 //                   Left/right then stay within root; at its edge page(dir)
 //                   is called and resolves to the element to focus next.
+//   shadowDom       also navigate inside open shadow roots (web components)
 //   controls        optional {playPause(video), seek(video, delta)} overrides
 //                   for sites where setting currentTime directly misbehaves
 (function (root) {
   'use strict';
   const VN = (root.VideoNav = root.VideoNav || {});
 
-  const GENERIC_SELECTOR = [
+  // Things that are controls in their own right (vs. merely focusable).
+  const STRONG = [
     'a[href]',
     'button:not([disabled])',
     'input:not([type="hidden"]):not([disabled])',
@@ -35,11 +37,12 @@
     '[role="option"]',
     '[role="checkbox"]',
     '[role="switch"]',
-    '[tabindex]:not([tabindex="-1"])',
     // Custom-styled checkboxes hide the real <input> behind its label; the
     // navigator keeps a label only when its control isn't itself navigable.
     'label[for]',
-  ].join(', ');
+  ];
+  const GENERIC_SELECTOR = STRONG.concat(['[tabindex]:not([tabindex="-1"])']).join(', ');
+  VN.STRONG_SELECTOR = STRONG.join(', ');
 
   function visible(el) {
     if (!el || (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) {
@@ -54,13 +57,13 @@
   // or, failing that, the last visible role=menu/listbox (often portalled
   // outside the dialog that holds the trigger).
   function openMenu() {
-    const triggers = document.querySelectorAll('[aria-expanded="true"][aria-haspopup]');
+    const triggers = VN.queryAll(document, '[aria-expanded="true"][aria-haspopup]');
     for (let i = triggers.length - 1; i >= 0; i--) {
       const trigger = triggers[i];
       const id = trigger.getAttribute('aria-controls');
       let menu = id && document.getElementById(id);
       if (!visible(menu)) {
-        menu = Array.from(document.querySelectorAll('[role="menu"], [role="listbox"]')).reverse().find(visible);
+        menu = VN.queryAll(document, '[role="menu"], [role="listbox"]').reverse().find(visible);
       }
       if (visible(menu)) return { trigger, menu };
     }
@@ -71,7 +74,7 @@
   function defaultModalRoot() {
     const m = openMenu();
     if (m) return m.menu;
-    const dialogs = document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]');
+    const dialogs = VN.queryAll(document, 'dialog[open], [role="dialog"], [aria-modal="true"]');
     // The last one in document order is usually the top-most.
     for (let i = dialogs.length - 1; i >= 0; i--) {
       const d = dialogs[i];

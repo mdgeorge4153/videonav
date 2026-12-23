@@ -2,8 +2,8 @@
 
 VideoNav is a Chrome extension that lets you navigate streaming sites with
 the Deck's controls: the D-pad moves a highlight between shows and
-buttons, A selects, B goes back. It works on **Dropout** and, in an early
-version, **Netflix**.
+buttons, A selects, B goes back. It works on **Dropout** and, in early
+versions, **Netflix** and **Disney+**.
 
 It assumes you watch these services through **EmuDeck's Cloud Services**
 (or any setup that opens the site in Google Chrome).
@@ -41,12 +41,12 @@ flatpak override --user --filesystem=/home/deck/videonav:ro com.google.Chrome
    folder (the one containing `manifest.json`).
 
 "VideoNav" should now appear in the list. To check it: open
-`watch.dropout.tv` or `netflix.com` in this Chrome and press an arrow key.
+`watch.dropout.tv`, `netflix.com` or `disneyplus.com` in this Chrome and press an arrow key.
 A blue box should appear around something on the page.
 
 ## 4. Set up the controller (Game Mode)
 
-Switch back to Game Mode and find Dropout or Netflix in your library
+Switch back to Game Mode and find the service in your library
 (EmuDeck puts them in a "Cloud Services" collection). Open its
 **controller settings** (the controller icon on its page):
 
@@ -75,7 +75,7 @@ Switch back to Game Mode and find Dropout or Netflix in your library
 - **X / Start**: play or pause.
 - **LB / RB**: back or forward 10 seconds. Left/right also do this while
   the video is highlighted.
-- **Y**: skip the intro, or go to the next episode (Netflix).
+- **Y**: skip the intro, or go to the next episode (Netflix, Disney+).
 - **Dropdowns** (like Dropout's season picker): press A, pick with up/down,
   then A to confirm or B to cancel.
 - **Typing a search**: press **Steam + X** for the on-screen keyboard.
