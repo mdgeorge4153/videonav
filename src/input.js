@@ -18,6 +18,7 @@
     k: 'playPause',
     j: 'seekBack',
     l: 'seekForward',
+    s: 'skip',
   };
 
   // Standard Gamepad mapping (https://w3c.github.io/gamepad/#remapping),
@@ -26,6 +27,7 @@
     0: 'select', // A
     1: 'back', // B
     2: 'playPause', // X
+    3: 'skip', // Y: skip intro / next episode
     4: 'seekBack', // LB
     5: 'seekForward', // RB
     9: 'playPause', // Start / Menu

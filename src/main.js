@@ -28,6 +28,12 @@
       if (nav.current) highlight.show(nav.current);
       return;
     }
+    const menu = VN.openMenu();
+    if (menu) {
+      menu.trigger.click();
+      nav.focus(menu.trigger);
+      return;
+    }
     const modal = adapter.modalRoot && adapter.modalRoot();
     if (modal) {
       const close = modal.querySelector(adapter.closeSelector);
@@ -84,6 +90,9 @@
       case 'back':
         back();
         return true;
+      case 'skip':
+        // Skip intro / recap / next episode, where the site offers it.
+        return !!(adapter.skip && adapter.skip());
     }
     return false;
   }

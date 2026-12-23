@@ -79,7 +79,7 @@
     // react-slick marks the new slides active as soon as the animation
     // *starts*, so also wait until the card has actually slid into the
     // visible area before focusing it.
-    return VN.waitFor(() => {
+    return VN.waitForSettled(() => {
       const a = slider.querySelector(
         `.slick-slide[aria-hidden="false"] .slick-slide__card-wrapper[data-index="${target}"] a[href]`
       );
@@ -87,7 +87,7 @@
       const r = a.getBoundingClientRect();
       const lr = list.getBoundingClientRect();
       return r.left >= lr.left - 2 && r.right <= lr.right + 2 ? a : null;
-    }, 2000);
+    });
   }
 
   function pageHero(carousel, dir) {

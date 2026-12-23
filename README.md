@@ -11,7 +11,7 @@ A Chrome extension that makes streaming sites usable with a controller (or
 just the arrow keys), aimed at the Steam Deck. A highlight ring moves between
 links, cards and buttons with the D-pad; the video player is one of the stops.
 
-Supported: **Dropout** (work in progress). Netflix and Disney+ are planned.
+Supported: **Dropout**, **Netflix** (early; not yet tried on the real site). Disney+ is planned.
 
 ## Controls
 
@@ -22,6 +22,7 @@ Supported: **Dropout** (work in progress). Netflix and Disney+ are planned.
 | Back / close dialog     | B                | Escape, Backspace |
 | Play / pause            | X, Start         | Space, K          |
 | Seek −10s / +10s        | LB / RB          | J / L             |
+| Skip intro / next ep.   | Y                | S                 |
 
 When the **player is highlighted**: A plays or pauses, left/right seek, and
 up/down move off the player to the rest of the page.
