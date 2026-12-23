@@ -13,6 +13,9 @@ links, cards and buttons with the D-pad; the video player is one of the stops.
 
 Supported: **Dropout**, **Netflix** (early; not yet tried on the real site). Disney+ is planned.
 
+**Just want to install it on a Steam Deck?** See
+[INSTALL-STEAMDECK.md](INSTALL-STEAMDECK.md).
+
 ## Controls
 
 | Action                  | Gamepad          | Keyboard          |
