@@ -4,7 +4,8 @@
 > entirely by an AI assistant (Claude), and the code has only been skimmed,
 > not carefully reviewed. It's been tried by hand on a few sites, but expect
 > rough edges, and read the code before relying on it for anything that
-> matters. Bug reports are welcome.
+> matters. It is **not maintained**: issues and pull requests won't be
+> looked at. Fork it if you want to change it.
 
 A Chrome extension that makes streaming sites usable with a controller (or
 just the arrow keys), aimed at the Steam Deck. A highlight ring moves between
