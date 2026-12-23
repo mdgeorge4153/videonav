@@ -115,7 +115,7 @@ try {
   await check('first press focuses the player', async () => {
     await press('ArrowDown');
     assert.equal(await focused(), 'video');
-    assert.equal(await evaluate('document.querySelector("[data-videonav=highlight]").style.display'), 'block');
+    assert.equal(await evaluate('document.querySelector("[data-videonav]").style.display'), 'block');
   });
 
   await check('select on player toggles play/pause', async () => {
