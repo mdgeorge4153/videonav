@@ -103,4 +103,5 @@ the VideoNav card.
 - **"Manifest file is missing or unreadable":** you picked the wrong
   folder, or step 2 didn't take effect. Choose the folder that directly
   contains `manifest.json`, then restart Chrome.
-- **Anything else:** open an issue at https://github.com/mdgeorge4153/videonav/issues saying what you pressed and what happened.
+- **Anything else:** this project isn't maintained, so there's no support.
+  Ask whoever pointed you here.
